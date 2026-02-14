@@ -1,9 +1,12 @@
-import sysconfig
-import threading
+import sys
+from math import floor
 from pathlib import Path
 
-from PIL import Image
 import click
+import smallestenclosingcircle
+from PIL import Image
+from tqdm import tqdm
+
 
 def get_opaque_points(image: Image.Image):
     image_data = image.load()
@@ -14,13 +17,14 @@ def get_opaque_points(image: Image.Image):
             output.add(coordinates)
 
     threads = []
-    for x in range(image.width):
+    for x in tqdm(range(image.width)):
         for y in range(image.height):
-            thread = threading.Thread(target=add_point_if_opaque, args=((x, y),))
-            threads.append(thread)
-            thread.start()
+            add_point_if_opaque((x, y))
+            # thread = threading.Thread(target=add_point_if_opaque, args=((x, y),))
+            # threads.append(thread)
+            # thread.start()
 
-    for thread in threads:
+    for thread in tqdm(threads):
         thread.join()
 
     return output
@@ -28,8 +32,18 @@ def get_opaque_points(image: Image.Image):
 
 def crop(image: Image.Image):
     opaque_points = get_opaque_points(image)
+    center_x, center_y, radius = smallestenclosingcircle.make_circle(opaque_points)
     print(opaque_points)
     print(len(opaque_points))
+    print(center_x, center_y, radius)
+
+    min_x = floor(center_x - radius)
+    min_y = floor(center_y - radius)
+    max_x = floor(center_x + radius)
+    max_y = floor(center_y + radius)
+
+    image = image.crop((min_x, min_y, max_x, max_y))
+    image.show()
 
 
 @click.command()
@@ -41,5 +55,5 @@ def main(image_path: str):
 
 
 if __name__ == '__main__':
-    print(sysconfig.get_config_var("Py_GIL_DISABLED"))
+    print(sys._is_gil_enabled())
     main()
