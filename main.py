@@ -1,16 +1,45 @@
-# This is a sample Python script.
+import sysconfig
+import threading
+from pathlib import Path
 
-# Press Shift+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
+from PIL import Image
+import click
+
+def get_opaque_points(image: Image.Image):
+    image_data = image.load()
+    output = set()
+
+    def add_point_if_opaque(coordinates):
+        if image_data[coordinates][3] > 0:
+            output.add(coordinates)
+
+    threads = []
+    for x in range(image.width):
+        for y in range(image.height):
+            thread = threading.Thread(target=add_point_if_opaque, args=((x, y),))
+            threads.append(thread)
+            thread.start()
+
+    for thread in threads:
+        thread.join()
+
+    return output
 
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press Ctrl+F8 to toggle the breakpoint.
+def crop(image: Image.Image):
+    opaque_points = get_opaque_points(image)
+    print(opaque_points)
+    print(len(opaque_points))
 
 
-# Press the green button in the gutter to run the script.
+@click.command()
+@click.argument("image_path")
+def main(image_path: str):
+    image_path = Path(image_path)
+    image = Image.open(image_path).convert("RGBA")
+    crop(image)
+
+
 if __name__ == '__main__':
-    print_hi('PyCharm')
-
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+    print(sysconfig.get_config_var("Py_GIL_DISABLED"))
+    main()
